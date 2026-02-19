@@ -1,0 +1,43 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Painel GoLive - Controle de Rollout V3/V4 (frontend estático em S3)
+
+Globals:
+  Function:
+    Runtime: nodejs20.x
+    Timeout: 10
+    MemorySize: 128
+
+Resources:
+  PainelGoLiveBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub 'painel-golive-${AWS::AccountId}'
+      WebsiteConfiguration:
+        IndexDocument: index.html
+        ErrorDocument: index.html
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: false
+        BlockPublicPolicy: false
+        IgnorePublicAcls: false
+        RestrictPublicBuckets: false
+
+  PainelGoLiveBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref PainelGoLiveBucket
+      PolicyDocument:
+        Statement:
+          - Effect: Allow
+            Principal: '*'
+            Action: 's3:GetObject'
+            Resource: !Sub '${PainelGoLiveBucket.Arn}/*'
+
+Outputs:
+  WebsiteURL:
+    Description: Endpoint do site estático do Painel GoLive (S3 Website)
+    Value: !GetAtt PainelGoLiveBucket.WebsiteURL
+
+  BucketNameOutput:
+    Description: Nome do bucket S3 do Painel GoLive
+    Value: !Ref PainelGoLiveBucket

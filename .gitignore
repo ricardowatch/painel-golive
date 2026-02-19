@@ -1,0 +1,12 @@
+# .gitignore
+
+# Pastas de build do SAM
+.aws-sam/
+.sam-cache/
+
+# Arquivos temporários
+*.log
+.DS_Store
+
+# Se em algum momento você gerar pacotes locais
+*.zip

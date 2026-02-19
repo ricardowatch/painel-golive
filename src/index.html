@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Painel GoLive - Rollout V3/V4 TV</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <h1>Painel GoLive • Rollout V3/V4 – TV</h1>
+      <span class="env-badge" id="currentEnvBadge">Ambiente: -</span>
+    </header>
+
+    <main class="app-main">
+      <section class="sidebar">
+        <h2>Contexto</h2>
+        <div class="field">
+          <label for="envSelect">Ambiente</label>
+          <select id="envSelect">
+            <option value="DEV">DEV</option>
+            <option value="QA">QA</option>
+            <option value="STAGE">STAGE</option>
+            <option value="PRE-PROD">PRE-PROD</option>
+            <option value="PROD">PROD</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="brandSelect">Brand</label>
+          <select id="brandSelect">
+            <option value="WATCH">WATCH</option>
+            <option value="VEROVIDEO">VEROVIDEO</option>
+            <option value="GIGAMAIS">GIGAMAIS</option>
+            <option value="LIGGA">LIGGA</option>
+            <option value="ALARES">ALARES</option>
+            <option value="GRACAPLAY">GRACAPLAY</option>
+          </select>
+        </div>
+
+        <button id="loadConfigBtn" class="btn primary">
+          Carregar configuração
+        </button>
+
+        <hr />
+
+        <div class="info-box">
+          <h3>Status atual</h3>
+          <p>
+            <strong>Rollout ativo:</strong>
+            <span id="rolloutStatusLabel">-</span>
+          </p>
+          <p>
+            <strong>Estratégia:</strong>
+            <span id="strategyLabel">-</span>
+          </p>
+          <p>
+            <strong>Última atualização:</strong>
+            <span id="lastUpdateLabel">-</span>
+          </p>
+        </div>
+
+        <div class="info-box subtle">
+          <h3>Observação</h3>
+          <p>
+            <strong>Graça Play</strong> (GRACAPLAY) na V4 é sempre atendida pela V4,
+            ignorando rollout. Aqui no painel isso aparece fixo apenas no simulador
+            para refletir o comportamento descrito na arquitetura.
+          </p>
+        </div>
+      </section>
+
+      <section class="content">
+        <section class="card">
+          <h2>Configuração geral</h2>
+
+          <div class="field inline">
+            <label class="switch">
+              <input type="checkbox" id="rolloutActiveCheckbox" />
+              <span class="slider"></span>
+            </label>
+            <span>Rollout ativo para este brand + ambiente</span>
+          </div>
+
+          <div class="field">
+            <label>Estratégia de versão</label>
+            <div id="strategySection" class="radio-group">
+              <label>
+                <input type="radio" name="strategy" value="allV3" checked />
+                100% V3 (React)
+              </label>
+              <label>
+                <input type="radio" name="strategy" value="allV4" />
+                100% V4 (LightningJS + SolidJS)
+              </label>
+              <label>
+                <input type="radio" name="strategy" value="gradual" />
+                Gradual (percentual)
+              </label>
+            </div>
+          </div>
+
+          <div id="gradualConfig" class="field hidden">
+            <label for="percentV4">Percentual de usuários na V4</label>
+            <input
+              type="number"
+              id="percentV4"
+              min="0"
+              max="100"
+              value="10"
+            />
+            <small>O restante será atendido pela V3.</small>
+          </div>
+
+          <div class="actions">
+            <button id="saveConfigBtn" class="btn primary">
+              Salvar configuração
+            </button>
+            <button id="rollbackBtn" class="btn danger">
+              Forçar 100% V3 (rollback rápido)
+            </button>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Regras por device / manufacturer</h2>
+
+          <p class="hint">
+            Regras específicas de device têm prioridade sobre a regra geral de brand
+            (como descrito na arquitetura).
+          </p>
+
+          <table id="deviceRulesTable">
+            <thead>
+              <tr>
+                <th>Manufacturer</th>
+                <th>Versão</th>
+                <th>% V4</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              <!-- preenchido via JS -->
+            </tbody>
+          </table>
+
+          <button id="addDeviceRuleBtn" class="btn secondary">
+            Adicionar regra de device
+          </button>
+        </section>
+
+        <section class="card">
+          <h2>Simulador de resposta da API /app-version/rollout/check</h2>
+
+          <p class="hint">
+            Este simulador imita a decisão do backend com base nas regras definidas aqui
+            (mock local), para facilitar debug do comportamento esperado da V3/V4.
+          </p>
+
+          <div class="simulator-grid">
+            <div class="field">
+              <label for="simBrand">Brand</label>
+              <input type="text" id="simBrand" placeholder="WATCH" />
+            </div>
+
+            <div class="field">
+              <label for="simEnv">Ambiente</label>
+              <input type="text" id="simEnv" placeholder="PROD" />
+            </div>
+
+            <div class="field">
+              <label for="simManufacturer">Manufacturer</label>
+              <input
+                type="text"
+                id="simManufacturer"
+                placeholder="Samsung, LG..."
+              />
+            </div>
+          </div>
+
+          <button id="simulateBtn" class="btn primary">Simular</button>
+
+          <pre id="simulateResult" class="result-box">
+{
+  "rolloutActive": null,
+  "version": null
+}
+          </pre>
+        </section>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <small>
+        Painel GoLive • Rollout V3/V4 – TV • Lógica definitiva de rollout fica na API,
+        este painel é apenas a UI de configuração.
+      </small>
+    </footer>
+
+    <script src="app.js"></script>
+  </body>
+</html>
