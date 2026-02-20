@@ -2,135 +2,166 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <title>Painel GoLive - Rollout V3/V4 TV</title>
+    <title>Painel GoLive – Rollout V3/V4 TV</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
     <header class="app-header">
-      <h1>Painel GoLive • Rollout V3/V4 – TV</h1>
-      <span class="env-badge" id="currentEnvBadge">Ambiente: -</span>
+      <h1>Painel GoLive – Rollout V3/V4 TV</h1>
+      <span class="env-badge">MVP • Estado em memória</span>
     </header>
 
     <main class="app-main">
-      <section class="sidebar">
-        <h2>Contexto</h2>
-        <div class="field">
-          <label for="envSelect">Ambiente</label>
-          <select id="envSelect">
-            <option value="DEV">DEV</option>
-            <option value="QA">QA</option>
-            <option value="STAGE">STAGE</option>
-            <option value="PRE-PROD">PRE-PROD</option>
-            <option value="PROD">PROD</option>
-          </select>
-        </div>
+      <!-- SIDEBAR -->
+      <aside class="sidebar">
+        <section>
+          <h2>Contexto</h2>
 
-        <div class="field">
-          <label for="brandSelect">Brand</label>
-          <select id="brandSelect">
-            <option value="WATCH">WATCH</option>
-            <option value="VEROVIDEO">VEROVIDEO</option>
-            <option value="GIGAMAIS">GIGAMAIS</option>
-            <option value="LIGGA">LIGGA</option>
-            <option value="ALARES">ALARES</option>
-            <option value="GRACAPLAY">GRACAPLAY</option>
-          </select>
-        </div>
+          <div class="field">
+            <label for="envSelect">Ambiente</label>
+            <select id="envSelect">
+              <option value="DEV">DEV</option>
+              <option value="QA">QA</option>
+              <option value="STAGE">STAGE</option>
+              <option value="PRE-PROD">PRE-PROD</option>
+              <option value="PROD" selected>PROD</option>
+            </select>
+          </div>
 
-        <button id="loadConfigBtn" class="btn primary">
-          Carregar configuração
-        </button>
-
-        <hr />
-
-        <div class="info-box">
-          <h3>Status atual</h3>
-          <p>
-            <strong>Rollout ativo:</strong>
-            <span id="rolloutStatusLabel">-</span>
-          </p>
-          <p>
-            <strong>Estratégia:</strong>
-            <span id="strategyLabel">-</span>
-          </p>
-          <p>
-            <strong>Última atualização:</strong>
-            <span id="lastUpdateLabel">-</span>
-          </p>
-        </div>
-
-        <div class="info-box subtle">
-          <h3>Observação</h3>
-          <p>
-            <strong>Graça Play</strong> (GRACAPLAY) na V4 é sempre atendida pela V4,
-            ignorando rollout. Aqui no painel isso aparece fixo apenas no simulador
-            para refletir o comportamento descrito na arquitetura.
-          </p>
-        </div>
-      </section>
-
-      <section class="content">
-        <section class="card">
-          <h2>Configuração geral</h2>
+          <div class="field">
+            <label for="brandSelect">Brand</label>
+            <select id="brandSelect">
+              <option value="WATCH" selected>WATCH</option>
+              <option value="VEROVIDEO">VEROVIDEO</option>
+              <option value="GIGAMAIS">GIGAMAIS</option>
+              <option value="LIGGA">LIGGA</option>
+              <option value="ALARES">ALARES</option>
+              <option value="GRACAPLAY">GRACAPLAY</option>
+            </select>
+          </div>
 
           <div class="field inline">
+            <label>Rollout ativo</label>
             <label class="switch">
               <input type="checkbox" id="rolloutActiveCheckbox" />
               <span class="slider"></span>
             </label>
-            <span>Rollout ativo para este brand + ambiente</span>
           </div>
 
           <div class="field">
-            <label>Estratégia de versão</label>
-            <div id="strategySection" class="radio-group">
+            <label>Estratégia</label>
+            <div class="radio-group">
               <label>
-                <input type="radio" name="strategy" value="allV3" checked />
+                <input
+                  type="radio"
+                  name="strategy"
+                  value="allV3"
+                  id="strategy_allV3"
+                  checked
+                />
                 100% V3 (React)
               </label>
               <label>
-                <input type="radio" name="strategy" value="allV4" />
+                <input
+                  type="radio"
+                  name="strategy"
+                  value="allV4"
+                  id="strategy_allV4"
+                />
                 100% V4 (LightningJS + SolidJS)
               </label>
               <label>
-                <input type="radio" name="strategy" value="gradual" />
-                Gradual (percentual)
+                <input
+                  type="radio"
+                  name="strategy"
+                  value="gradual"
+                  id="strategy_gradual"
+                />
+                Gradual (percentual V4)
               </label>
             </div>
           </div>
 
-          <div id="gradualConfig" class="field hidden">
-            <label for="percentV4">Percentual de usuários na V4</label>
+          <div class="field" id="percentField">
+            <label for="percentV4Input">% de usuários na V4</label>
             <input
+              id="percentV4Input"
               type="number"
-              id="percentV4"
               min="0"
               max="100"
-              value="10"
+              step="1"
+              value="0"
             />
-            <small>O restante será atendido pela V3.</small>
+            <small>0 = todos na V3 • 100 = todos na V4</small>
           </div>
 
           <div class="actions">
-            <button id="saveConfigBtn" class="btn primary">
-              Salvar configuração
-            </button>
-            <button id="rollbackBtn" class="btn danger">
-              Forçar 100% V3 (rollback rápido)
+            <button id="forceAllV3Btn" class="btn secondary">
+              Rollback rápido – Forçar 100% V3
             </button>
           </div>
-        </section>
-
-        <section class="card">
-          <h2>Regras por device / manufacturer</h2>
 
           <p class="hint">
-            Regras específicas de device têm prioridade sobre a regra geral de brand
-            (como descrito na arquitetura).
+            Cada combinação <strong>Ambiente + Brand</strong> possui sua própria
+            configuração independente.
+          </p>
+        </section>
+
+        <section>
+          <h2>Última atualização</h2>
+          <p id="lastUpdateText">Nunca configurado</p>
+        </section>
+      </aside>
+
+      <!-- CONTEÚDO PRINCIPAL -->
+      <section class="content">
+        <!-- REGRAS POR DEVICE -->
+        <section class="card">
+          <h2>Regras por Device / Manufacturer</h2>
+          <p class="hint">
+            Regras específicas têm prioridade sobre a estratégia geral.
           </p>
 
-          <table id="deviceRulesTable">
+          <div class="info-box subtle">
+            <strong>Exemplo:</strong> forçar V3 só para TVs LG enquanto o resto
+            da base vai para V4.
+          </div>
+
+          <div class="field inline">
+            <div class="field">
+              <label for="ruleManufacturerInput">Manufacturer</label>
+              <input
+                id="ruleManufacturerInput"
+                type="text"
+                placeholder="Samsung, LG, Tizen..."
+              />
+            </div>
+
+            <div class="field">
+              <label for="ruleVersionSelect">Versão</label>
+              <select id="ruleVersionSelect">
+                <option value="3">3 (React)</option>
+                <option value="4">4 (LightningJS + SolidJS)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="rulePercentV4Input">% V4 (opcional)</label>
+              <input
+                id="rulePercentV4Input"
+                type="number"
+                min="0"
+                max="100"
+                step="1"
+                value="100"
+              />
+            </div>
+
+            <button id="addRuleBtn" class="btn primary">Adicionar regra</button>
+          </div>
+
+          <table>
             <thead>
               <tr>
                 <th>Manufacturer</th>
@@ -139,64 +170,73 @@
                 <th>Ações</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody id="rulesTableBody">
               <!-- preenchido via JS -->
             </tbody>
           </table>
-
-          <button id="addDeviceRuleBtn" class="btn secondary">
-            Adicionar regra de device
-          </button>
         </section>
 
+        <!-- SIMULADOR -->
         <section class="card">
-          <h2>Simulador de resposta da API /app-version/rollout/check</h2>
-
+          <h2>Simulador – GET /app-version/rollout/check</h2>
           <p class="hint">
-            Este simulador imita a decisão do backend com base nas regras definidas aqui
-            (mock local), para facilitar debug do comportamento esperado da V3/V4.
+            Simula o contrato da API oficial com base na configuração atual.
           </p>
 
           <div class="simulator-grid">
             <div class="field">
               <label for="simBrand">Brand</label>
-              <input type="text" id="simBrand" placeholder="WATCH" />
+              <input
+                id="simBrand"
+                type="text"
+                placeholder="WATCH (se vazio, usa contexto)"
+              />
             </div>
 
             <div class="field">
               <label for="simEnv">Ambiente</label>
-              <input type="text" id="simEnv" placeholder="PROD" />
+              <input
+                id="simEnv"
+                type="text"
+                placeholder="PROD (se vazio, usa contexto)"
+              />
             </div>
 
             <div class="field">
-              <label for="simManufacturer">Manufacturer</label>
+              <label for="simDeviceType">device_type</label>
               <input
+                id="simDeviceType"
                 type="text"
+                value="tv"
+                placeholder="tv"
+              />
+            </div>
+
+            <div class="field">
+              <label for="simManufacturer">manufacturer</label>
+              <input
                 id="simManufacturer"
-                placeholder="Samsung, LG..."
+                type="text"
+                placeholder="samsung, lg, tizen..."
               />
             </div>
           </div>
 
-          <button id="simulateBtn" class="btn primary">Simular</button>
+          <button id="simulateBtn" class="btn primary">
+            Simular requisição
+          </button>
 
-          <pre id="simulateResult" class="result-box">
-{
-  "rolloutActive": null,
-  "version": null
-}
-          </pre>
+          <div class="result-box">
+            <pre id="simulateResult"></pre>
+          </div>
         </section>
       </section>
     </main>
 
     <footer class="app-footer">
-      <small>
-        Painel GoLive • Rollout V3/V4 – TV • Lógica definitiva de rollout fica na API,
-        este painel é apenas a UI de configuração.
-      </small>
+      Painel GoLive • MVP • estado apenas em memória do navegador
     </footer>
 
-    <script src="app.js"></script>
+    <script type="module" src="./app.js"></script>
   </body>
 </html>

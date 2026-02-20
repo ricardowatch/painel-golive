@@ -1,369 +1,197 @@
-// Estado em memória (MVP) ------------------------------------
+// src/app.js
+import {
+  setCurrentContext,
+  getCurrentContext,
+  getConfig,
+  updateConfig,
+  addDeviceRule,
+  removeDeviceRule
+} from './rollout-state.js';
 
-const state = {
-  currentEnv: 'DEV',
-  currentBrand: 'WATCH',
-  configs: {}, // chave: `${env}::${brand}` -> objeto de config
-};
+import { simulateRolloutCheck } from './rollout-service.js';
 
-// Helpers ----------------------------------------------------
+document.addEventListener('DOMContentLoaded', () => {
+  // --------- ELEMENTOS DOM ---------
+  const envSelect = document.getElementById('envSelect');
+  const brandSelect = document.getElementById('brandSelect');
+  const rolloutActiveCheckbox = document.getElementById('rolloutActiveCheckbox');
+  const strategySelect = document.getElementById('strategySelect');
+  const percentV4Input = document.getElementById('percentV4Input');
+  const percentField = document.getElementById('percentField');
+  const forceAllV3Btn = document.getElementById('forceAllV3Btn');
+  const lastUpdateText = document.getElementById('lastUpdateText');
 
-function getConfigKey(env, brand) {
-  return `${env}::${brand}`;
-}
+  const ruleManufacturerInput = document.getElementById(
+    'ruleManufacturerInput'
+  );
+  const ruleVersionSelect = document.getElementById('ruleVersionSelect');
+  const rulePercentV4Input = document.getElementById('rulePercentV4Input');
+  const addRuleBtn = document.getElementById('addRuleBtn');
+  const rulesTableBody = document.getElementById('rulesTableBody');
 
-function getCurrentConfig() {
-  const key = getConfigKey(state.currentEnv, state.currentBrand);
-  if (!state.configs[key]) {
-    // Config padrão: rollout inativo, 100% V3
-    state.configs[key] = {
-      rolloutActive: false,
-      strategy: 'allV3', // 'allV3' | 'allV4' | 'gradual'
-      percentV4: 0,
-      deviceRules: [],
-      lastUpdate: null,
-    };
-  }
-  return state.configs[key];
-}
+  const simBrandInput = document.getElementById('simBrand');
+  const simEnvInput = document.getElementById('simEnv');
+  const simDeviceTypeInput = document.getElementById('simDeviceType');
+  const simManufacturerInput = document.getElementById('simManufacturer');
+  const simulateBtn = document.getElementById('simulateBtn');
+  const simulateResultEl = document.getElementById('simulateResult');
 
-function formatDate(date) {
-  if (!date) return '-';
-  return new Intl.DateTimeFormat('pt-BR', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-  }).format(date);
-}
+  // --------- HELPERS DE UI ---------
 
-// DOM refs ---------------------------------------------------
-
-const envSelect = document.getElementById('envSelect');
-const brandSelect = document.getElementById('brandSelect');
-const loadConfigBtn = document.getElementById('loadConfigBtn');
-
-const currentEnvBadge = document.getElementById('currentEnvBadge');
-const rolloutActiveCheckbox = document.getElementById('rolloutActiveCheckbox');
-const strategyRadios = document.querySelectorAll('input[name="strategy"]');
-const gradualConfigDiv = document.getElementById('gradualConfig');
-const percentV4Input = document.getElementById('percentV4');
-
-const saveConfigBtn = document.getElementById('saveConfigBtn');
-const rollbackBtn = document.getElementById('rollbackBtn');
-
-const rolloutStatusLabel = document.getElementById('rolloutStatusLabel');
-const strategyLabel = document.getElementById('strategyLabel');
-const lastUpdateLabel = document.getElementById('lastUpdateLabel');
-
-const deviceRulesTableBody = document.querySelector(
-  '#deviceRulesTable tbody',
-);
-const addDeviceRuleBtn = document.getElementById('addDeviceRuleBtn');
-
-const simBrandInput = document.getElementById('simBrand');
-const simEnvInput = document.getElementById('simEnv');
-const simManufacturerInput = document.getElementById('simManufacturer');
-const simulateBtn = document.getElementById('simulateBtn');
-const simulateResultPre = document.getElementById('simulateResult');
-
-// UI: render da config atual --------------------------------
-
-function renderCurrentContext() {
-  currentEnvBadge.textContent = `Ambiente: ${state.currentEnv} / Brand: ${state.currentBrand}`;
-
-  const config = getCurrentConfig();
-
-  rolloutActiveCheckbox.checked = config.rolloutActive;
-  percentV4Input.value = config.percentV4;
-
-  // Estratégia
-  strategyRadios.forEach((r) => {
-    r.checked = r.value === config.strategy;
-  });
-
-  gradualConfigDiv.classList.toggle('hidden', config.strategy !== 'gradual');
-
-  // Labels rápidos
-  rolloutStatusLabel.textContent = config.rolloutActive ? 'Ativo' : 'Inativo';
-
-  let strategyText = '';
-  if (config.strategy === 'allV3') strategyText = '100% V3 (React)';
-  if (config.strategy === 'allV4')
-    strategyText = '100% V4 (LightningJS + SolidJS)';
-  if (config.strategy === 'gradual')
-    strategyText = `Gradual: ${config.percentV4}% V4 / ${
-      100 - config.percentV4
-    }% V3`;
-  strategyLabel.textContent = strategyText || '-';
-
-  lastUpdateLabel.textContent = formatDate(config.lastUpdate);
-
-  renderDeviceRules(config.deviceRules);
-}
-
-function renderDeviceRules(rules) {
-  deviceRulesTableBody.innerHTML = '';
-  if (!rules || rules.length === 0) {
-    const tr = document.createElement('tr');
-    const td = document.createElement('td');
-    td.colSpan = 4;
-    td.textContent = 'Nenhuma regra de device configurada.';
-    td.style.color = '#9ca3af';
-    tr.appendChild(td);
-    deviceRulesTableBody.appendChild(tr);
-    return;
+  function formatDateTime(dt) {
+    if (!dt) return 'Nunca configurado';
+    const d = new Date(dt);
+    return d.toLocaleString('pt-BR');
   }
 
-  rules.forEach((rule, index) => {
-    const tr = document.createElement('tr');
+  function getContextFromUI() {
+    const env = envSelect.value || 'PROD';
+    const brand = brandSelect.value || 'WATCH';
+    return { env, brand };
+  }
 
-    const tdManufacturer = document.createElement('td');
-    tdManufacturer.textContent = rule.manufacturer;
+  function refreshConfigUI() {
+    const { env, brand } = getContextFromUI();
+    setCurrentContext(env, brand);
 
-    const tdVersion = document.createElement('td');
-    const badge = document.createElement('span');
-    badge.className = `badge ${rule.version === 4 ? 'v4' : 'v3'}`;
-    badge.textContent = `V${rule.version}`;
-    tdVersion.appendChild(badge);
+    const cfg = getConfig(env, brand);
 
-    const tdPercent = document.createElement('td');
-    tdPercent.textContent = `${rule.percentV4 ?? 0}%`;
+    rolloutActiveCheckbox.checked = cfg.rolloutActive;
+    strategySelect.value = cfg.strategy;
+    percentV4Input.value = cfg.percentV4;
+    percentField.style.display = cfg.strategy === 'gradual' ? 'block' : 'none';
+    lastUpdateText.textContent = formatDateTime(cfg.lastUpdate);
 
-    const tdActions = document.createElement('td');
-    const removeBtn = document.createElement('button');
-    removeBtn.className = 'btn secondary';
-    removeBtn.textContent = 'Remover';
-    removeBtn.addEventListener('click', () => {
-      const config = getCurrentConfig();
-      config.deviceRules.splice(index, 1);
-      config.lastUpdate = new Date();
-      renderCurrentContext();
+    renderRulesTable(cfg.deviceRules);
+  }
+
+  function renderRulesTable(rules) {
+    rulesTableBody.innerHTML = '';
+    rules.forEach((rule, index) => {
+      const tr = document.createElement('tr');
+
+      const tdManufacturer = document.createElement('td');
+      tdManufacturer.textContent = rule.manufacturer;
+
+      const tdVersion = document.createElement('td');
+      tdVersion.textContent = rule.version;
+
+      const tdPercent = document.createElement('td');
+      tdPercent.textContent =
+        typeof rule.percentV4 === 'number' ? `${rule.percentV4}%` : '-';
+
+      const tdActions = document.createElement('td');
+      const removeBtn = document.createElement('button');
+      removeBtn.textContent = 'Remover';
+      removeBtn.className = 'link-button';
+      removeBtn.addEventListener('click', () => {
+        const { env, brand } = getContextFromUI();
+        removeDeviceRule(env, brand, index);
+        refreshConfigUI();
+      });
+      tdActions.appendChild(removeBtn);
+
+      tr.appendChild(tdManufacturer);
+      tr.appendChild(tdVersion);
+      tr.appendChild(tdPercent);
+      tr.appendChild(tdActions);
+
+      rulesTableBody.appendChild(tr);
     });
-    tdActions.appendChild(removeBtn);
+  }
 
-    tr.appendChild(tdManufacturer);
-    tr.appendChild(tdVersion);
-    tr.appendChild(tdPercent);
-    tr.appendChild(tdActions);
+  // --------- EVENTOS – CONTEXTO ---------
 
-    deviceRulesTableBody.appendChild(tr);
+  envSelect.addEventListener('change', () => {
+    refreshConfigUI();
   });
-}
 
-// Eventos ---------------------------------------------------
-
-envSelect.addEventListener('change', () => {
-  state.currentEnv = envSelect.value;
-  renderCurrentContext();
-});
-
-brandSelect.addEventListener('change', () => {
-  state.currentBrand = brandSelect.value;
-  renderCurrentContext();
-});
-
-loadConfigBtn.addEventListener('click', async () => {
-  // Futuro: buscar config real do backend de rollout para env+brand
-  // Ex:
-  // const response = await fetch(`https://.../rollout/config?env=${state.currentEnv}&brand=${state.currentBrand}`);
-  // state.configs[getConfigKey(...)] = await response.json();
-  renderCurrentContext();
-});
-
-strategyRadios.forEach((radio) => {
-  radio.addEventListener('change', () => {
-    const config = getCurrentConfig();
-    config.strategy = document.querySelector(
-      'input[name="strategy"]:checked',
-    ).value;
-    gradualConfigDiv.classList.toggle(
-      'hidden',
-      config.strategy !== 'gradual',
-    );
+  brandSelect.addEventListener('change', () => {
+    refreshConfigUI();
   });
-});
 
-percentV4Input.addEventListener('input', () => {
-  const value = Number(percentV4Input.value || 0);
-  const safeValue = Math.min(Math.max(value, 0), 100);
-  percentV4Input.value = safeValue;
-});
-
-saveConfigBtn.addEventListener('click', async () => {
-  const config = getCurrentConfig();
-  config.rolloutActive = rolloutActiveCheckbox.checked;
-  config.strategy = document.querySelector(
-    'input[name="strategy"]:checked',
-  ).value;
-  config.percentV4 = Number(percentV4Input.value || 0);
-  config.lastUpdate = new Date();
-
-  // Futuro: enviar config para backend de rollout
-  // await fetch('https://.../rollout/config', { method: 'POST', body: JSON.stringify({...}) })
-
-  alert(
-    'Configuração salva em memória (mock). Integração com backend virá em outra etapa.',
-  );
-  renderCurrentContext();
-});
-
-rollbackBtn.addEventListener('click', () => {
-  const confirmed = confirm(
-    `Confirmar rollback rápido?\n\nBrand: ${state.currentBrand}\nAmbiente: ${state.currentEnv}\nA estratégia será forçada para 100% V3.`,
-  );
-  if (!confirmed) return;
-
-  const config = getCurrentConfig();
-  config.rolloutActive = true;
-  config.strategy = 'allV3';
-  config.percentV4 = 0;
-  config.lastUpdate = new Date();
-
-  // Futuro: avisar backend de rollback
-
-  renderCurrentContext();
-});
-
-// Adição de regra de device (simples via prompt) -------------
-
-addDeviceRuleBtn.addEventListener('click', () => {
-  const manufacturer = prompt('Manufacturer (ex: Samsung, LG):');
-  if (!manufacturer) return;
-
-  const versionStr = prompt('Versão para este manufacturer (3 ou 4):', '4');
-  const version = Number(versionStr);
-  if (![3, 4].includes(version)) {
-    alert('Versão inválida. Use 3 ou 4.');
-    return;
-  }
-
-  const percentStr = prompt(
-    'Percentual de usuários deste manufacturer na V4 (0–100):',
-    '100',
-  );
-  const percent = Math.min(Math.max(Number(percentStr || 0), 0), 100);
-
-  const config = getCurrentConfig();
-  config.deviceRules.push({
-    manufacturer,
-    version,
-    percentV4: percent,
+  rolloutActiveCheckbox.addEventListener('change', () => {
+    const { env, brand } = getContextFromUI();
+    updateConfig(env, brand, { rolloutActive: rolloutActiveCheckbox.checked });
+    refreshConfigUI();
   });
-  config.lastUpdate = new Date();
 
-  renderCurrentContext();
-});
+  strategySelect.addEventListener('change', () => {
+    const { env, brand } = getContextFromUI();
+    const strategy = strategySelect.value;
+    updateConfig(env, brand, { strategy });
+    refreshConfigUI();
+  });
 
-// Simulador de resposta --------------------------------------
+  percentV4Input.addEventListener('input', () => {
+    const { env, brand } = getContextFromUI();
+    const raw = Number(percentV4Input.value || 0);
+    const value = Math.min(100, Math.max(0, raw));
+    updateConfig(env, brand, { percentV4: value });
+    refreshConfigUI();
+  });
 
-// Regras mockadas alinhadas ao documento:
-// - Brand GRACAPLAY sempre V4, independente de rollout.
-// - Se rolloutActive === false:
-//   * V3: continua em V3 (fallback seguro) -> aqui representamos como version: 3.
-// - Se houver regra de manufacturer, usa ela.
-// - Senão, usa estratégia geral (allV3 / allV4 / gradual).
-
-function simulateRolloutDecision(env, brand, manufacturer) {
-  const upperBrand = brand.toUpperCase();
-
-  // White Label Graça Play sempre V4
-  if (upperBrand === 'GRACAPLAY') {
-    return {
+  forceAllV3Btn.addEventListener('click', () => {
+    const { env, brand } = getContextFromUI();
+    updateConfig(env, brand, {
       rolloutActive: true,
-      version: 4,
-      reason: 'White Label Graça Play (sempre V4, ignora validação)',
-    };
-  }
+      strategy: 'allV3',
+      percentV4: 0
+    });
+    refreshConfigUI();
+  });
 
-  state.currentEnv = env;
-  state.currentBrand = brand;
-  const config = getCurrentConfig();
+  // --------- EVENTOS – REGRAS DE DEVICE ---------
 
-  // rolloutActive false -> fallback seguro
-  if (!config.rolloutActive) {
-    return {
-      rolloutActive: false,
-      version: 3,
-      reason:
-        'rolloutActive === false (fallback seguro para V3, sem redirecionar para V4)',
-    };
-  }
+  addRuleBtn.addEventListener('click', () => {
+    const manufacturer = (ruleManufacturerInput.value || '').trim();
+    if (!manufacturer) {
+      alert('Informe um manufacturer para adicionar a regra.');
+      return;
+    }
 
-  // Regra específica por manufacturer
-  const deviceRule = config.deviceRules.find(
-    (r) =>
-      r.manufacturer &&
-      manufacturer &&
-      r.manufacturer.toLowerCase() === manufacturer.toLowerCase(),
-  );
-  if (deviceRule) {
-    return {
-      rolloutActive: true,
-      version: deviceRule.version,
-      reason: `Regra específica para manufacturer=${manufacturer}`,
-    };
-  }
+    const version = Number(ruleVersionSelect.value) || 3;
+    const percentV4 =
+      rulePercentV4Input.value === ''
+        ? undefined
+        : Math.min(100, Math.max(0, Number(rulePercentV4Input.value || 0)));
 
-  // Estratégia geral
-  if (config.strategy === 'allV3') {
-    return {
-      rolloutActive: true,
-      version: 3,
-      reason: 'Estratégia geral: 100% V3',
-    };
-  }
+    const { env, brand } = getContextFromUI();
+    addDeviceRule(env, brand, {
+      manufacturer,
+      version,
+      percentV4
+    });
 
-  if (config.strategy === 'allV4') {
-    return {
-      rolloutActive: true,
-      version: 4,
-      reason: 'Estratégia geral: 100% V4',
-    };
-  }
+    // limpa inputs
+    ruleManufacturerInput.value = '';
+    rulePercentV4Input.value = '100';
 
-  // Gradual: em produção seria baseado em usuário; aqui mock simples
-  const chosenVersion = config.percentV4 > 0 ? 4 : 3;
-  return {
-    rolloutActive: true,
-    version: chosenVersion,
-    reason: `Estratégia gradual: ${config.percentV4}% V4 (mock, sem sorteio real por usuário)`,
-  };
-}
+    refreshConfigUI();
+  });
 
-simulateBtn.addEventListener('click', () => {
-  const env = (simEnvInput.value || state.currentEnv || 'PROD').toUpperCase();
-  const brand = (
-    simBrandInput.value ||
-    state.currentBrand ||
-    'WATCH'
-  ).toUpperCase();
-  const manufacturer = simManufacturerInput.value || 'Generic';
+  // --------- EVENTOS – SIMULADOR ---------
 
-  const result = simulateRolloutDecision(env, brand, manufacturer);
+  simulateBtn.addEventListener('click', () => {
+    const context = getCurrentContext();
+    const brand =
+      (simBrandInput.value || '').trim() || context.brand || 'WATCH';
+    const env = (simEnvInput.value || '').trim() || context.env || 'PROD';
+    const deviceType = (simDeviceTypeInput.value || '').trim() || 'tv';
+    const manufacturer = (simManufacturerInput.value || '').trim() || 'generic';
 
-  const payload = {
-    rolloutActive: result.rolloutActive,
-    version: result.version,
-    _meta: {
+    const payload = simulateRolloutCheck({
       env,
       brand,
-      manufacturer,
-      reason: result.reason,
-    },
-  };
+      deviceType,
+      manufacturer
+    });
 
-  simulateResultPre.textContent = JSON.stringify(payload, null, 2);
+    simulateResultEl.textContent = JSON.stringify(payload, null, 2);
+  });
+
+  // --------- BOOT ---------
+  refreshConfigUI();
+  simulateResultEl.textContent =
+    '// Clique em "Simular requisição" para ver a resposta mock da API aqui.';
 });
-
-// Inicialização ----------------------------------------------
-
-function init() {
-  state.currentEnv = envSelect.value;
-  state.currentBrand = brandSelect.value;
-
-  simEnvInput.value = state.currentEnv;
-  simBrandInput.value = state.currentBrand;
-
-  renderCurrentContext();
-}
-
-document.addEventListener('DOMContentLoaded', init);
